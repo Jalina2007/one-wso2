@@ -297,33 +297,17 @@ export function isZipDisallowedForPath(fileName: string, relativePath: string): 
   return fileName.toLowerCase().endsWith(".zip") && relativePath.includes("/plugins/");
 }
 
-// `relativePath` is the DIRECTORY an archive's entries unpack into. Users type
-// the archive's own name at the end of it because both this port and the legacy
-// React app rejected a zip otherwise (manualFileNameMatchesPath compared the
-// path's last segment against the archive name), so drop it rather than
-// creating a literal `.zip` directory segment inside the product pack. The
-// Java tool never had this problem — there the user types the directory and the
-// server unpacks.
-export function zipTargetDirectory(path: string, zipName: string): string {
-  const trimmed = path.replace(/\/+$/, "");
-  return trimmed.toLowerCase().endsWith(`/${zipName.toLowerCase()}`)
-    ? trimmed.slice(0, -(zipName.length + 1))
-    : trimmed;
+// Drops the file's own name if the path already ends with it.
+export function manualFileTargetDirectory(path: string, fileName: string): string {
+  const trimmed = path.trim().replace(/\/+$/, "");
+  const lowerPath = trimmed.toLowerCase();
+  const lowerName = fileName.toLowerCase();
+  if (lowerPath === lowerName) return "";
+  return lowerPath.endsWith(`/${lowerName}`) ? trimmed.slice(0, -(fileName.length + 1)) : trimmed;
 }
 
-export function manualFileNameMatchesPath(fileName: string, relativePath: string): boolean {
-  // A zip is a container that gets unpacked client-side — its entries, not
-  // the archive itself, are what land in the pack — so the archive's own
-  // name is never the target file name and has nothing to do with
-  // `relativePath`, which for a zip is purely the directory its entries
-  // extract into. Applying this check to zips is what forced users to type
-  // the archive's own name onto the end of the path (the only way to pass
-  // the check), which `addZipEntries` then reused as-is for both the upload
-  // target and the row prefix — turning the zip's own name into a literal
-  // directory segment in the stored path.
-  if (fileName.toLowerCase().endsWith(".zip")) return true;
-  const expectedFileName = relativePath.split("/").filter(Boolean).pop();
-  return !expectedFileName || expectedFileName === fileName;
+export function joinManualFilePath(directory: string, fileName: string): string {
+  return directory ? `${directory}/${fileName}` : fileName;
 }
 
 // Uses relativePath.includes(...), not a stricter directoryPath ===

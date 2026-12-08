@@ -19,15 +19,15 @@ import {
   isPrAnalyzeDisabled,
   isZipDisallowedForPath,
   jarNameError,
-  manualFileNameMatchesPath,
+  joinManualFilePath,
   manualFilePathError,
+  manualFileTargetDirectory,
   pluginsFileHasMatchingBundleInfo,
   prAnalysisStatusMessage,
   relativeJarPathError,
   sourceUrlFileNameError,
   umtSvnLocationRegex,
   UmtZipRejectedError,
-  zipTargetDirectory,
 } from "./umtPrAnalysis";
 
 describe("GITHUB_PR_REGEX", () => {
@@ -186,68 +186,64 @@ describe("isZipDisallowedForPath", () => {
   });
 });
 
-describe("manualFileNameMatchesPath", () => {
-  it("requires the file name to match the path's last segment", () => {
-    expect(manualFileNameMatchesPath("bundle.jar", "/repository/components/plugins/bundle.jar")).toBe(true);
-    expect(manualFileNameMatchesPath("other.jar", "/repository/components/plugins/bundle.jar")).toBe(false);
-  });
-
-  it("allows any file name when the path has no segments", () => {
-    expect(manualFileNameMatchesPath("bundle.jar", "")).toBe(true);
-  });
-
-  it("always allows zip files, regardless of the path's last segment", () => {
-    // A zip is a container unpacked client-side; the archive's own name has
-    // nothing to do with `relativePath`, which for a zip is the directory
-    // its entries extract into. Forcing the archive's name to appear as the
-    // path's last segment is what turned it into a stored directory segment.
-    expect(manualFileNameMatchesPath("patch.zip", "repository/components/dropins")).toBe(true);
-    expect(manualFileNameMatchesPath("patch.zip", "repository/components/dropins/patch.zip")).toBe(true);
-    expect(manualFileNameMatchesPath("patch.zip", "repository/components/dropins/unrelated.jar")).toBe(true);
-    expect(manualFileNameMatchesPath("PATCH.ZIP", "repository/components/dropins")).toBe(true);
-    expect(manualFileNameMatchesPath("patch.zip", "")).toBe(true);
-  });
-});
-
-describe("zipTargetDirectory", () => {
-  it("strips the archive's own name off the end of the path", () => {
-    expect(zipTargetDirectory("repository/components/dropins/patch.zip", "patch.zip")).toBe(
-      "repository/components/dropins",
-    );
-  });
-
-  it("matches the archive name case-insensitively", () => {
-    expect(zipTargetDirectory("repository/components/dropins/PATCH.ZIP", "patch.zip")).toBe(
-      "repository/components/dropins",
-    );
-  });
-
+describe("manualFileTargetDirectory", () => {
   it("leaves a plain directory path alone", () => {
-    expect(zipTargetDirectory("repository/components/dropins", "patch.zip")).toBe(
+    expect(manualFileTargetDirectory("repository/components/dropins", "foo.jar")).toBe(
       "repository/components/dropins",
     );
   });
 
-  it("does not strip a different archive name that happens to be last", () => {
-    expect(zipTargetDirectory("repository/components/dropins/other.zip", "patch.zip")).toBe(
+  it("treats an empty path or '/' as the pack root", () => {
+    expect(manualFileTargetDirectory("", "docker-compose.yaml")).toBe("");
+    expect(manualFileTargetDirectory("  ", "docker-compose.yaml")).toBe("");
+    expect(manualFileTargetDirectory("/", "docker-compose.yaml")).toBe("");
+  });
+
+  it("strips the file's own name off the end of the path", () => {
+    expect(manualFileTargetDirectory("repository/components/dropins/foo.jar", "foo.jar")).toBe(
+      "repository/components/dropins",
+    );
+    expect(manualFileTargetDirectory("repository/components/dropins/patch.zip", "patch.zip")).toBe(
+      "repository/components/dropins",
+    );
+  });
+
+  it("treats a path that is only the file's name as the pack root", () => {
+    expect(manualFileTargetDirectory("docker-compose.yaml", "docker-compose.yaml")).toBe("");
+    expect(manualFileTargetDirectory("patch.zip", "patch.zip")).toBe("");
+  });
+
+  it("matches the file name case-insensitively", () => {
+    expect(manualFileTargetDirectory("repository/components/dropins/PATCH.ZIP", "patch.zip")).toBe(
+      "repository/components/dropins",
+    );
+  });
+
+  it("does not strip a different name that happens to be last", () => {
+    expect(manualFileTargetDirectory("repository/components/dropins/other.zip", "patch.zip")).toBe(
       "repository/components/dropins/other.zip",
     );
   });
 
   it("ignores trailing slashes", () => {
-    expect(zipTargetDirectory("repository/components/dropins/patch.zip/", "patch.zip")).toBe(
+    expect(manualFileTargetDirectory("repository/components/dropins/patch.zip/", "patch.zip")).toBe(
       "repository/components/dropins",
     );
-    expect(zipTargetDirectory("repository/components/dropins/", "patch.zip")).toBe(
+    expect(manualFileTargetDirectory("repository/components/dropins/", "patch.zip")).toBe(
       "repository/components/dropins",
     );
   });
+});
 
-  // Only a name preceded by a separator is treated as a stray archive segment.
-  // A bare "patch.zip" is left as-is: with no directory part there is nothing
-  // to distinguish "the archive name typed by habit" from a real target.
-  it("leaves a bare archive name untouched", () => {
-    expect(zipTargetDirectory("patch.zip", "patch.zip")).toBe("patch.zip");
+describe("joinManualFilePath", () => {
+  it("puts the file under its directory", () => {
+    expect(joinManualFilePath("repository/components/dropins", "foo.jar")).toBe(
+      "repository/components/dropins/foo.jar",
+    );
+  });
+
+  it("gives the bare file name at the pack root", () => {
+    expect(joinManualFilePath("", "docker-compose.yaml")).toBe("docker-compose.yaml");
   });
 });
 
