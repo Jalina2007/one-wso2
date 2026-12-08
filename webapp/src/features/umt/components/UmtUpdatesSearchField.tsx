@@ -33,8 +33,9 @@ function keepsOwnKeys(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(KEEPS_OWN_KEYS) !== null;
 }
 
-function isButton(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("button, [role='button']") !== null;
+// True when no element has focus, so the key goes to the page itself.
+function isPage(target: EventTarget | null): boolean {
+  return target === document.body || target === document.documentElement;
 }
 
 // The search box of the Updates list. `value` is the searched text. The box
@@ -74,9 +75,10 @@ export default function UmtUpdatesSearchField({
       const typing = !shortcut && event.key.length === 1;
       const deleting = !shortcut && (event.key === "Backspace" || event.key === "Delete");
       if (!paste && !typing && !deleting) return;
-      // Space always presses the button that has focus. Elsewhere it keeps
-      // scrolling the page until there is text to add it to.
-      if (event.key === " " && (!input.value || isButton(event.target))) return;
+      // Space keeps its own action on the element that has focus, such as
+      // pressing a button or scrolling from a link. With nothing focused, it
+      // scrolls the page until there is text to add it to.
+      if (event.key === " " && (!input.value || !isPage(event.target))) return;
       input.focus();
     };
 

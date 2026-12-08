@@ -126,7 +126,7 @@ export default function UmtTestingStep({ id, update }: { id: string; update: Umt
   if (rows.length === 0) {
     const { severity, text, inProgress } = emptyStateMessage(lifecycleState);
     return (
-      <Alert severity={severity} icon={inProgress ? <CircularProgress size={18} color="inherit" /> : undefined}>
+      <Alert severity={severity} icon={inProgress ? <CircularProgress size={18} color="inherit" aria-hidden /> : undefined}>
         {text}
       </Alert>
     );
