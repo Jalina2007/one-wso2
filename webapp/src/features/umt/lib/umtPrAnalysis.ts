@@ -242,10 +242,8 @@ export interface UmtPrAnalysisStatusMessage {
   tone: "error" | "success" | "primary";
 }
 
-// The failure reason is split on a colon not immediately followed by
-// "//" (so it doesn't break URLs), or right before the phrase
-// "Request timed out".
-const PR_ANALYSIS_FAILURE_DETAIL_SPLIT = /(?::(?!\/\/)\s*)|(?=Request timed out)/g;
+// Split before each wrapped error and before "Request timed out".
+const PR_ANALYSIS_FAILURE_DETAIL_SPLIT = /:\s*(?=[A-Z])|(?=Request timed out)/g;
 
 export function prAnalysisStatusMessage(
   status: string | null | undefined,

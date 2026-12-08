@@ -137,7 +137,7 @@ describe("prAnalysisStatusMessage", () => {
 
   it("does not split a colon inside a URL", () => {
     const result = prAnalysisStatusMessage("FAILED", "Build failed: see https://ci.example.com/job/1");
-    expect(result.lines).toContain("see https://ci.example.com/job/1");
+    expect(result.lines).toContain("Build failed: see https://ci.example.com/job/1");
   });
 
   it("shows only the failure line when there is no reason", () => {
