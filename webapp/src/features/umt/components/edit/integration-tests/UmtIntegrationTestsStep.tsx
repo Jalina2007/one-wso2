@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Button, Checkbox, Chip, Divider, FormControlLabel, Paper, Stack, TextField, Tooltip, Typography } from "@wso2/oxygen-ui";
 import { describeError } from "@api/errors";
 import { useNotifications } from "@context/notifications/NotificationsContext";
@@ -28,7 +28,9 @@ import {
   type UmtIntegrationTestDraftRow,
 } from "../../../lib/umtIntegrationTests";
 
-type ProductWithId = UmtUpdateProduct & { productId: string | number };
+const IGNORE_TEST_HINT = "Tick to ignore the test and you will be prompted to enter an ignore reason";
+
+type ProductWithId =UmtUpdateProduct & { productId: string | number };
 
 function seedTestPrDrafts(products: ProductWithId[]): Record<string, string> {
   return Object.fromEntries(products.map((p) => [String(p.productId), p.testPr ?? ""]));
@@ -47,6 +49,7 @@ function seedReasonDrafts(products: ProductWithId[]): Record<string, string> {
 export default function UmtIntegrationTestsStep({ id, update }: { id: string; update: UmtUpdateSummary }) {
   const { showSuccess, showError } = useNotifications();
   const saveMutation = useUmtSaveIntegrationTests(id);
+  const ignoreHintId = useId();
   const isContainerizedUpdate = update.isContainerizedUpdate ?? false;
   const products = useMemo(
     () => (update.products ?? []).filter((p): p is ProductWithId => p.productId != null),
@@ -172,8 +175,13 @@ export default function UmtIntegrationTestsStep({ id, update }: { id: string; up
                       spacing, so the label keeps the negative margin that lines
                       the checkbox up with the fields above. */}
                   <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: "center" }}>
+                    {/* The tooltip's text, for screen readers. The tooltip describes
+                        the label, but a screen reader reads the checkbox. */}
+                    <span id={`${ignoreHintId}-${key}`} hidden>
+                      {IGNORE_TEST_HINT}
+                    </span>
                     <Tooltip
-                      title="Tick to ignore the test and you will be prompted to enter an ignore reason"
+                      title={IGNORE_TEST_HINT}
                       describeChild
                       placement="top"
                       arrow
@@ -181,6 +189,7 @@ export default function UmtIntegrationTestsStep({ id, update }: { id: string; up
                       <FormControlLabel
                         control={
                           <Checkbox
+                            slotProps={{ input: { "aria-describedby": `${ignoreHintId}-${key}` } }}
                             checked={isIgnored}
                             onChange={(event) => {
                               const checked = event.target.checked;

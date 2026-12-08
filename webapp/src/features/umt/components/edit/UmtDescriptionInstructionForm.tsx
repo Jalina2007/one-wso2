@@ -233,6 +233,10 @@ export default function UmtDescriptionInstructionForm({
     setIsBehaviorChangeApproved(backendBehaviorChangeApproved);
   }
 
+  // A save sends the form as it is when the save starts. The inputs stay
+  // disabled until it ends, so no edit is made that the save would leave out.
+  const isSaving = saveMutation.isPending;
+
   // Every product has to be covered by a row: a save carries exactly the rows
   // shown, so a product left out would have nothing saved for it.
   const isSaveDisabled =
@@ -336,6 +340,7 @@ export default function UmtDescriptionInstructionForm({
           label="Hotfix Description"
           value={hotfixDescription}
           onChange={(event) => setHotfixDescription(event.target.value)}
+          disabled={isSaving}
           required
           helperText={isHotfixDescriptionBlank ? "Add a hotfix description." : undefined}
           fullWidth
@@ -347,6 +352,7 @@ export default function UmtDescriptionInstructionForm({
           label="Hotfix Instruction"
           value={hotfixInstruction}
           onChange={(event) => setHotfixInstruction(event.target.value)}
+          disabled={isSaving}
           required
           helperText={isHotfixInstructionBlank ? "Add a hotfix instruction." : undefined}
           fullWidth
@@ -421,6 +427,7 @@ export default function UmtDescriptionInstructionForm({
           <IconButton
             aria-label="Delete row"
             size="small"
+            disabled={isSaving}
             onClick={() => {
               setRows((prev) => prev.filter((row) => row.productId !== params.row.productId));
               setIsRowsDirty(true);
@@ -454,14 +461,14 @@ export default function UmtDescriptionInstructionForm({
         <Button
           variant="outlined"
           startIcon={<PlusIcon size={16} />}
-          disabled={missingProducts.length === 0}
+          disabled={missingProducts.length === 0 || isSaving}
           onClick={() => setIsAddModalOpen(true)}
         >
           Description and Instructions
         </Button>
         <Button
           variant="outlined"
-          disabled={rows.length === 0}
+          disabled={rows.length === 0 || isSaving}
           onClick={() => {
             setRows([]);
             setIsRowsDirty(true);
@@ -488,6 +495,7 @@ export default function UmtDescriptionInstructionForm({
       <Stack>
         <FormControlLabel
           required
+          disabled={isSaving}
           control={
             <Checkbox checked={isDescriptionVerified} onChange={(event) => setIsDescriptionVerified(event.target.checked)} />
           }
@@ -522,14 +530,15 @@ export default function UmtDescriptionInstructionForm({
             if (value === "No") setIsBehaviorChangeApproved(false);
           }}
         >
-          <FormControlLabel value="Yes" control={<Radio />} label="Yes" />
-          <FormControlLabel value="No" control={<Radio />} label="No" />
+          <FormControlLabel value="Yes" control={<Radio />} label="Yes" disabled={isSaving} />
+          <FormControlLabel value="No" control={<Radio />} label="No" disabled={isSaving} />
         </RadioGroup>
         {isBehaviorChanged === "Yes" && (
           // Indented, as it follows up on the Yes answer above it
           <Box sx={{ ml: 3 }}>
             <FormControlLabel
               required
+              disabled={isSaving}
               control={
                 <Checkbox
                   checked={isBehaviorChangeApproved}

@@ -19,6 +19,7 @@ import {
   Alert,
   Button,
   Chip,
+  CircularProgress,
   Divider,
   Link,
   MenuItem,
@@ -54,7 +55,11 @@ interface Draft {
   comment: string;
 }
 
-function emptyStateMessage(lifecycleState: UmtLifecycleState | undefined): { severity: "info" | "error"; text: string } {
+// `inProgress` marks a message about work that is still running, which shows a
+// spinner in place of the info icon.
+function emptyStateMessage(
+  lifecycleState: UmtLifecycleState | undefined,
+): { severity: "info" | "error"; text: string; inProgress?: boolean } {
   switch (lifecycleState) {
     case "TestingEnvironmentRequested":
       return { severity: "info", text: "Provisioning the testing environment…" };
@@ -64,7 +69,8 @@ function emptyStateMessage(lifecycleState: UmtLifecycleState | undefined): { sev
       return { severity: "error", text: "The testing environment failed to provision." };
     case "StagingRequested":
       return { severity: "info", text: "Setting up the staging environment for this update." +
-            " This happens automatically and can take a while. Integration tests will start once it's ready." };
+            " This happens automatically and can take a while. Integration tests will start once it's ready.",
+        inProgress: true };
     default:
       return { severity: "info", text: "No products to review yet." };
   }
@@ -118,8 +124,12 @@ export default function UmtTestingStep({ id, update }: { id: string; update: Umt
   const rows = stagingTestResults.data ?? [];
 
   if (rows.length === 0) {
-    const { severity, text } = emptyStateMessage(lifecycleState);
-    return <Alert severity={severity}>{text}</Alert>;
+    const { severity, text, inProgress } = emptyStateMessage(lifecycleState);
+    return (
+      <Alert severity={severity} icon={inProgress ? <CircularProgress size={18} color="inherit" /> : undefined}>
+        {text}
+      </Alert>
+    );
   }
 
   function updateDraft(row: UmtStagingTestResultRecord, patch: Partial<Draft>) {

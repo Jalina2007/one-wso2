@@ -33,6 +33,10 @@ function keepsOwnKeys(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(KEEPS_OWN_KEYS) !== null;
 }
 
+function isButton(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("button, [role='button']") !== null;
+}
+
 // The search box of the Updates list. `value` is the searched text. The box
 // sends its text with onSearch after a pause in typing, at once on Enter, and
 // as empty text when it is cleared.
@@ -70,9 +74,9 @@ export default function UmtUpdatesSearchField({
       const typing = !shortcut && event.key.length === 1;
       const deleting = !shortcut && (event.key === "Backspace" || event.key === "Delete");
       if (!paste && !typing && !deleting) return;
-      // Space keeps scrolling the page and pressing buttons until there is
-      // text to add it to.
-      if (event.key === " " && !input.value) return;
+      // Space always presses the button that has focus. Elsewhere it keeps
+      // scrolling the page until there is text to add it to.
+      if (event.key === " " && (!input.value || isButton(event.target))) return;
       input.focus();
     };
 
