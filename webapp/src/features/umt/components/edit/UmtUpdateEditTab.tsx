@@ -31,6 +31,7 @@ import {
   resolveUmtEditActiveIndex,
   umtActiveStepIndex,
   umtHasAdditionalFileOperations,
+  umtShutStepReason,
   umtStepEditableInState,
   umtStepNavigation,
   umtStepRequiresDescriptions,
@@ -167,10 +168,7 @@ export default function UmtUpdateEditTab({
     if (isAdminOnlyDemote && umtStepNavigation(steps, index, activeIndex, update.lifecycleState) === "demote") {
       return "Only an admin can move this update back to Staging.";
     }
-    if (lifecycleState === "TestingEnvironmentRequested" && steps[index].id === "integration-tests") {
-      return "Integration Tests can't be changed while the testing environment is being created.";
-    }
-    return undefined;
+    return navigationFor(index) === "none" ? umtShutStepReason(steps[index].id, update.lifecycleState) : undefined;
   };
 
   // A step opened from the stepper for editing while the update stays on

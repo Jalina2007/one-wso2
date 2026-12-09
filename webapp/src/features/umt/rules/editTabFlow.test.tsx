@@ -301,6 +301,21 @@ describe("Security Advisory", () => {
     renderTab(security({ lifecycleState: "Staging", promoteStages: ["UATStaging"], securityAdvisories: [] }));
 
     expect(forwardButton()).toBeDisabled();
+    expect(screen.getByText(/needs at least one security advisory before UAT Staging/)).toBeInTheDocument();
+  });
+
+  it("lets File Approval's hand-off through once the security update has its advisory", () => {
+    state.additionalFileOperations = [{ file: "repository/components/dropins/a.jar", operation: "Added" }];
+    persistStep("file-approval", "Staging");
+    renderTab(
+      security({
+        lifecycleState: "Staging",
+        promoteStages: ["UATStaging"],
+        securityAdvisories: [{ securityAdvisoryName: "WSO2-2026-1234" }],
+      }),
+    );
+
+    expect(forwardButton()).toBeEnabled();
   });
 
   it("sends UATStaging for a security update that has its advisory", async () => {

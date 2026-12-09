@@ -550,14 +550,25 @@ describe("clicking an earlier step in the stepper", () => {
     expect(forwardButton()).toBeInTheDocument();
   });
 
-  it("opens Integration Tests and Security Advisory while staging is requested", async () => {
-    renderTab(makeUpdate({ lifecycle: "SecurityUpdateLifecycle", lifecycleState: "StagingRequested", promoteStages: [] }));
-
-    await userEvent.click(stepButton("Integration Tests")!);
-    expect(screen.getByTestId("step-integration-tests")).toBeInTheDocument();
+  it("opens Security Advisory for editing in Staging", async () => {
+    renderTab(staging({ lifecycle: "SecurityUpdateLifecycle" }));
 
     await userEvent.click(stepButton("Security Advisory")!);
+
     expect(screen.getByTestId("step-security-advisory")).toBeInTheDocument();
+  });
+
+  it("shuts every earlier step while staging is being set up, and says why", async () => {
+    renderTab(makeUpdate({ lifecycle: "SecurityUpdateLifecycle", lifecycleState: "StagingRequested", promoteStages: [] }));
+
+    for (const name of ["Files Analysis", "Description and Instruction", "Security Advisory", "Integration Tests"]) {
+      expect(stepButton(name)).not.toBeInTheDocument();
+    }
+    await userEvent.hover(screen.getByText("Integration Tests"));
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Earlier steps can't be changed while staging is being set up.",
+    );
   });
 
   it("asks before leaving an opened step with unsaved changes", async () => {
@@ -646,13 +657,6 @@ describe("clicking an earlier step in the stepper", () => {
     await vi.waitFor(() => expect(state.transition).toHaveBeenCalledWith("PRAnalyzed"));
   });
 
-  it("leaves Files Analysis shut while staging is requested", () => {
-    renderTab(makeUpdate({ lifecycleState: "StagingRequested", promoteStages: [] }));
-
-    expect(stepButton("Files Analysis")).not.toBeInTheDocument();
-    expect(stepButton("Description and Instruction")).toBeInTheDocument();
-  });
-
   it("never opens a later step, and says how to reach it", async () => {
     renderTab(staging());
 
@@ -737,19 +741,17 @@ describe("clicking an earlier step in UATStaging", () => {
   });
 });
 
-// A hotfix's testing states take the same stepper rules as Staging. The one
-// difference is the backend's: product details can't be saved while the
-// testing environment is being requested.
+// Once a hotfix's testing environment exists, only its Test PRs can change and
+// Files Analysis is reached by demoting. Nothing changes while the environment
+// is being created.
 describe("clicking an earlier step on a hotfix", () => {
   const hotfix = (lifecycleState: UmtUpdateSummary["lifecycleState"]) =>
-    makeUpdate({ isHotfix: true, lifecycle: "SecurityUpdateLifecycle", lifecycleState, promoteStages: [] });
+    makeUpdate({ isHotfix: true, lifecycle: "HotFixLifecycle", lifecycleState, promoteStages: [] });
   const stepButton = (name: string) => screen.queryByRole("button", { name });
 
-  it("opens the earlier steps for editing once the testing environment is up, without a lifecycle change", async () => {
+  it("opens Integration Tests for editing once the testing environment is up, without a lifecycle change", async () => {
     renderTab(hotfix("TestingEnvironmentCreated"));
 
-    await userEvent.click(stepButton("Security Advisory")!);
-    expect(screen.getByTestId("step-security-advisory")).toBeInTheDocument();
     await userEvent.click(stepButton("Integration Tests")!);
     expect(screen.getByTestId("step-integration-tests")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Back to Testing" }));
@@ -761,9 +763,20 @@ describe("clicking an earlier step on a hotfix", () => {
   it("does the same when the testing environment failed", async () => {
     renderTab(hotfix("TestingEnvironmentFailed"));
 
-    await userEvent.click(stepButton("Description and Instruction")!);
+    await userEvent.click(stepButton("Integration Tests")!);
 
-    expect(screen.getByTestId("step-description-instruction")).toBeInTheDocument();
+    expect(screen.getByTestId("step-integration-tests")).toBeInTheDocument();
+  });
+
+  it("keeps Description and Instruction shut once the testing environment is requested, and says why", async () => {
+    renderTab(hotfix("TestingEnvironmentCreated"));
+
+    expect(stepButton("Description and Instruction")).not.toBeInTheDocument();
+    await userEvent.hover(screen.getByText("Description and Instruction"));
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Descriptions and instructions can't be changed once the testing environment is requested.",
+    );
   });
 
   it("demotes to Development to reach Files Analysis", async () => {
@@ -776,17 +789,16 @@ describe("clicking an earlier step on a hotfix", () => {
     await vi.waitFor(() => expect(state.transition).toHaveBeenCalledWith("Development"));
   });
 
-  it("keeps Integration Tests and Files Analysis shut while the testing environment is being created", async () => {
+  it("shuts every earlier step while the testing environment is being created, and says why", async () => {
     renderTab(hotfix("TestingEnvironmentRequested"));
 
-    expect(stepButton("Description and Instruction")).toBeInTheDocument();
-    expect(stepButton("Security Advisory")).toBeInTheDocument();
-    expect(stepButton("Files Analysis")).not.toBeInTheDocument();
-    expect(stepButton("Integration Tests")).not.toBeInTheDocument();
-    await userEvent.hover(screen.getByText("Integration Tests"));
+    for (const name of ["Files Analysis", "Description and Instruction", "Integration Tests"]) {
+      expect(stepButton(name)).not.toBeInTheDocument();
+    }
+    await userEvent.hover(screen.getByText("Description and Instruction"));
 
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Integration Tests can't be changed while the testing environment is being created.",
+      "Earlier steps can't be changed while the testing environment is being created.",
     );
   });
 });

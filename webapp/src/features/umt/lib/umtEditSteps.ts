@@ -271,17 +271,15 @@ export function resolveUmtEditActiveIndex(
 // - "none": the step can't be opened.
 export type UmtStepNavigation = "move" | "edit" | "demote" | "none";
 
-// The steps the backend accepts saves from in each state past ProductAnalyzed:
-// product details through PUT /update/{id}/products/details, descriptions and
-// advisories through PUT /update/{id}. A hotfix's testing states match staging,
-// except that product details are refused while its testing environment is
-// being requested.
+// The earlier steps that can be opened for editing in each state past
+// ProductAnalyzed. In Staging the descriptions, instructions, advisories and
+// Test PRs can all change; once a hotfix's testing environment exists, only
+// its Test PRs can. Nothing changes while staging or a testing environment is
+// being set up.
 const STEPS_EDITABLE_IN_STATE: Record<string, readonly UmtEditStepId[]> = {
-  StagingRequested: ["description-instruction", "security-advisory", "integration-tests"],
   Staging: ["description-instruction", "security-advisory", "integration-tests"],
-  TestingEnvironmentRequested: ["description-instruction", "security-advisory"],
-  TestingEnvironmentCreated: ["description-instruction", "security-advisory", "integration-tests"],
-  TestingEnvironmentFailed: ["description-instruction", "security-advisory", "integration-tests"],
+  TestingEnvironmentCreated: ["integration-tests"],
+  TestingEnvironmentFailed: ["integration-tests"],
 };
 
 // The states from which Files Analysis is reached by demoting.
@@ -294,6 +292,24 @@ const FILES_ANALYSIS_DEMOTE_STATES: readonly string[] = [
 
 export function umtStepEditableInState(stepId: UmtEditStepId, lifecycleState: string | null | undefined): boolean {
   return Boolean(lifecycleState && STEPS_EDITABLE_IN_STATE[lifecycleState]?.includes(stepId));
+}
+
+// Why an earlier step that can't be opened in this state stays shut.
+export function umtShutStepReason(
+  stepId: UmtEditStepId,
+  lifecycleState: string | null | undefined,
+): string | undefined {
+  if (lifecycleState === "StagingRequested") return "Earlier steps can't be changed while staging is being set up.";
+  if (lifecycleState === "TestingEnvironmentRequested") {
+    return "Earlier steps can't be changed while the testing environment is being created.";
+  }
+  if (
+    stepId === "description-instruction" &&
+    (lifecycleState === "TestingEnvironmentCreated" || lifecycleState === "TestingEnvironmentFailed")
+  ) {
+    return "Descriptions and instructions can't be changed once the testing environment is requested.";
+  }
+  return undefined;
 }
 
 export function umtStepNavigation(
