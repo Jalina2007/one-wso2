@@ -338,6 +338,29 @@ describe("zip of manual files", () => {
       "docker-compose.yaml",
     ]);
   });
+
+  // The directory and each entry name pass on their own, but the joined path
+  // is over the 200-character limit.
+  it("is refused whole when an entry's full path in the pack is too long", async () => {
+    const zip = new JSZip();
+    zip.file("short.jar", "alpha");
+    zip.file("abcdefghijkl.jar", "beta");
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+    const directory = "a".repeat(190);
+
+    const { onFilesChange } = renderSection();
+    await fillPathAndOperation(directory, "Added");
+    pickFile(new File([bytes as BlobPart], "patch.zip"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(
+      await screen.findByText(
+        `The file's path in the pack, "${directory}/abcdefghijkl.jar", is not valid. The path is longer than 200 characters.`,
+      ),
+    ).toBeInTheDocument();
+    expect(onFilesChange).not.toHaveBeenCalled();
+  });
 });
 
 describe("bundle info for a plugin JAR", () => {

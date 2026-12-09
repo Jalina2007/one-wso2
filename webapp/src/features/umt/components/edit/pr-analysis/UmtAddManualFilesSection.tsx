@@ -302,13 +302,15 @@ export default function UmtAddManualFilesSection({
         ? [{ file: relativePath, operation, sourceFilePath }]
         : uploads.map((upload) => upload.row);
 
-      // Check the full stored path, file name included.
-      if (!isRemoved && !isZip) {
-        const storedPath = rows[0]?.file ?? "";
-        const storedPathError = manualFilePathError(storedPath);
-        if (storedPathError) {
-          setFormError(`The file's path in the pack, "${storedPath}", is not valid. ${storedPathError}`);
-          return;
+      // Check each full stored path, file name included, before adding any.
+      if (!isRemoved) {
+        for (const row of rows) {
+          const storedPath = row.file ?? "";
+          const storedPathError = manualFilePathError(storedPath);
+          if (storedPathError) {
+            setFormError(`The file's path in the pack, "${storedPath}", is not valid. ${storedPathError}`);
+            return;
+          }
         }
       }
 
