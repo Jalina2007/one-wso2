@@ -127,21 +127,32 @@ describe("prAnalysisStatusMessage", () => {
     });
   });
 
-  it("splits the failure reason into readable detail lines with error tone", () => {
-    const result = prAnalysisStatusMessage("FAILED", "Clone failed: Request timed out while cloning repo");
-    expect(result).toEqual({
-      lines: ["PR Analysis task was failed.", "Clone failed", "Request timed out while cloning repo"],
+  it("shows the whole failure reason as one line under the heading, with error tone", () => {
+    const error =
+      "Exception while asynchronously analyzing the pull request: Exception occurred while invoking the Update " +
+      "Creator API during PR analysis of the update: 1234. Error:Repository not found";
+    expect(prAnalysisStatusMessage("FAILED", error)).toEqual({
+      lines: ["PR Analysis task was failed.", error],
       tone: "error",
     });
   });
 
-  it("does not split a colon inside a URL", () => {
-    const result = prAnalysisStatusMessage("FAILED", "Build failed: see https://ci.example.com/job/1");
-    expect(result.lines).toContain("Build failed: see https://ci.example.com/job/1");
+  // Any colon used to split the reason, which broke URLs with a port or a
+  // colon in the query. The reason is never split now.
+  it.each([
+    ["a URL with a port", "Build failed: see https://ci.example.com:8443/job/1"],
+    ["a URL with a colon in the query", "Build failed: see https://ci.example.com/job?time=10:30"],
+    ["a reason that is only a URL", "https://ci.example.com:8443/job/1"],
+    ["capitalised wrapped errors", "A: B: C"],
+    ["a lowercase error chain", "clone failed: exit status 128: fatal: repository not found"],
+    ["a timeout", "Clone failed: Request timed out while cloning repo"],
+    ["the reason's own line breaks", "Clone failed\nfatal: repository not found"],
+  ])("keeps %s in the one line", (_, error) => {
+    expect(prAnalysisStatusMessage("FAILED", `  ${error} `).lines).toEqual(["PR Analysis task was failed.", error]);
   });
 
   it("shows only the failure line when there is no reason", () => {
-    for (const error of [null, undefined, ""]) {
+    for (const error of [null, undefined, "", "   "]) {
       expect(prAnalysisStatusMessage("FAILED", error)).toEqual({
         lines: ["PR Analysis task was failed."],
         tone: "error",

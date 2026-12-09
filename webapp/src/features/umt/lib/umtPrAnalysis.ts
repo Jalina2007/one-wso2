@@ -242,9 +242,6 @@ export interface UmtPrAnalysisStatusMessage {
   tone: "error" | "success" | "primary";
 }
 
-// Split before each wrapped error and before "Request timed out".
-const PR_ANALYSIS_FAILURE_DETAIL_SPLIT = /:\s*(?=[A-Z])|(?=Request timed out)/g;
-
 export function prAnalysisStatusMessage(
   status: string | null | undefined,
   error?: string | null,
@@ -259,11 +256,9 @@ export function prAnalysisStatusMessage(
     return { lines: ["PR Analysis was successfully completed."], tone: "success" };
   }
   if (isUmtPrAnalysisFailed(status)) {
-    const detail = (error ?? "")
-      .split(PR_ANALYSIS_FAILURE_DETAIL_SPLIT)
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0);
-    return { lines: ["PR Analysis task was failed.", ...detail], tone: "error" };
+    // The whole failure reason goes on one line under the heading.
+    const detail = (error ?? "").trim();
+    return { lines: ["PR Analysis task was failed.", ...(detail ? [detail] : [])], tone: "error" };
   }
   return { lines: ["Add PR information to analyze."], tone: "primary" };
 }
