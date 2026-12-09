@@ -12,8 +12,10 @@ import {
   umtActiveStepId,
   umtActiveStepIndex,
   umtHasAdditionalFileOperations,
+  umtStepNavigation,
   umtStepRequiresDescriptions,
   type UmtEditStepId,
+  type UmtStepNavigation,
 } from "./umtEditSteps";
 import type { UmtLifecycleState } from "../api/umtTypes";
 import { umtLifecycle, umtLifecycleState } from "./umtLifecycleState";
@@ -332,5 +334,101 @@ describe("umtStepRequiresDescriptions", () => {
     expect(umtStepRequiresDescriptions("security-advisory", "ProductAnalyzed")).toBe(false);
     expect(umtStepRequiresDescriptions("testing", "Staging")).toBe(false);
     expect(umtStepRequiresDescriptions("verifying", "Released")).toBe(false);
+  });
+});
+
+describe("umtStepNavigation", () => {
+  const security = computeUmtEditSteps("SecurityUpdateLifecycle", false);
+  const indexOf = (id: UmtEditStepId) => security.findIndex((step) => step.id === id);
+
+  // What each step does when clicked, with the update on `activeId`.
+  function navigation(lifecycleState: string, activeId: UmtEditStepId) {
+    return Object.fromEntries(
+      security.map((step, index) => [step.id, umtStepNavigation(security, index, indexOf(activeId), lifecycleState)]),
+    ) as Record<UmtEditStepId, UmtStepNavigation>;
+  }
+
+  it("moves back within ProductAnalyzed's run, and demotes to reach Files Analysis", () => {
+    expect(navigation("ProductAnalyzed", "integration-tests")).toMatchObject({
+      "files-analysis": "demote",
+      "description-instruction": "move",
+      "security-advisory": "move",
+      "integration-tests": "none",
+      testing: "none",
+    });
+  });
+
+  it("opens the product detail and advisory steps for editing in StagingRequested, but not Files Analysis", () => {
+    expect(navigation("StagingRequested", "testing")).toMatchObject({
+      "files-analysis": "none",
+      "description-instruction": "edit",
+      "security-advisory": "edit",
+      "integration-tests": "edit",
+      testing: "none",
+      validate: "none",
+    });
+  });
+
+  it("does the same in Staging, where Files Analysis is reached by demoting", () => {
+    expect(navigation("Staging", "validate")).toMatchObject({
+      "files-analysis": "demote",
+      "description-instruction": "edit",
+      "security-advisory": "edit",
+      "integration-tests": "edit",
+      testing: "move",
+      validate: "none",
+      verifying: "none",
+    });
+  });
+
+  it("demotes to Staging to reach any earlier step from UATStaging", () => {
+    expect(navigation("UATStaging", "verifying")).toMatchObject({
+      "files-analysis": "demote",
+      "description-instruction": "demote",
+      "security-advisory": "demote",
+      "integration-tests": "demote",
+      testing: "demote",
+      validate: "demote",
+      verifying: "none",
+      completed: "none",
+    });
+  });
+
+  it("treats a hotfix's testing environment like Staging", () => {
+    for (const lifecycleState of ["TestingEnvironmentCreated", "TestingEnvironmentFailed"]) {
+      expect(navigation(lifecycleState, "testing")).toMatchObject({
+        "files-analysis": "demote",
+        "description-instruction": "edit",
+        "security-advisory": "edit",
+        "integration-tests": "edit",
+        testing: "none",
+        validate: "none",
+      });
+    }
+  });
+
+  it("keeps Integration Tests and Files Analysis shut while a hotfix's testing environment is requested", () => {
+    expect(navigation("TestingEnvironmentRequested", "testing")).toMatchObject({
+      "files-analysis": "none",
+      "description-instruction": "edit",
+      "security-advisory": "edit",
+      "integration-tests": "none",
+      testing: "none",
+    });
+  });
+
+  it("opens nothing in the other states past Staging, or once a hotfix is released", () => {
+    for (const result of [
+      navigation("WaitingFileApproval", "verifying"),
+      navigation("UAT", "verifying"),
+      navigation("Released", "verifying"),
+    ]) {
+      expect(new Set(Object.values(result))).toEqual(new Set(["none"]));
+    }
+  });
+
+  it("opens nothing for a Cloud Support update", () => {
+    const cloud = computeUmtEditSteps("CloudSupportLifecycle", false);
+    expect(umtStepNavigation(cloud, 0, 1, "Released")).toBe("none");
   });
 });

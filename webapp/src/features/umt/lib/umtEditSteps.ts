@@ -263,6 +263,55 @@ export function resolveUmtEditActiveIndex(
   return overrideIndex;
 }
 
+// What clicking an earlier step in the stepper does:
+// - "move": the step is in the current state's run, so the step pointer moves back to it.
+// - "edit": the step opens for editing and the update stays in its state.
+// - "demote": the step needs an earlier state, so the user is asked to demote.
+//   From UATStaging every earlier step needs Staging first.
+// - "none": the step can't be opened.
+export type UmtStepNavigation = "move" | "edit" | "demote" | "none";
+
+// The steps the backend accepts saves from in each state past ProductAnalyzed:
+// product details through PUT /update/{id}/products/details, descriptions and
+// advisories through PUT /update/{id}. A hotfix's testing states match staging,
+// except that product details are refused while its testing environment is
+// being requested.
+const STEPS_EDITABLE_IN_STATE: Record<string, readonly UmtEditStepId[]> = {
+  StagingRequested: ["description-instruction", "security-advisory", "integration-tests"],
+  Staging: ["description-instruction", "security-advisory", "integration-tests"],
+  TestingEnvironmentRequested: ["description-instruction", "security-advisory"],
+  TestingEnvironmentCreated: ["description-instruction", "security-advisory", "integration-tests"],
+  TestingEnvironmentFailed: ["description-instruction", "security-advisory", "integration-tests"],
+};
+
+// The states from which Files Analysis is reached by demoting.
+const FILES_ANALYSIS_DEMOTE_STATES: readonly string[] = [
+  "ProductAnalyzed",
+  "Staging",
+  "TestingEnvironmentCreated",
+  "TestingEnvironmentFailed",
+];
+
+export function umtStepEditableInState(stepId: UmtEditStepId, lifecycleState: string | null | undefined): boolean {
+  return Boolean(lifecycleState && STEPS_EDITABLE_IN_STATE[lifecycleState]?.includes(stepId));
+}
+
+export function umtStepNavigation(
+  steps: UmtEditStepDefinition[],
+  stepIndex: number,
+  activeIndex: number,
+  lifecycleState: string | null | undefined,
+): UmtStepNavigation {
+  const step = steps[stepIndex];
+  if (!step || !lifecycleState || stepIndex >= activeIndex) return "none";
+  if (steps.some((s) => s.id === "cloud-development")) return "none";
+  if (LIFECYCLE_STATE_RUNS[lifecycleState]?.includes(step.id)) return "move";
+  if (lifecycleState === "UATStaging") return "demote";
+  if (umtStepEditableInState(step.id, lifecycleState)) return "edit";
+  if (step.id === "files-analysis" && FILES_ANALYSIS_DEMOTE_STATES.includes(lifecycleState)) return "demote";
+  return "none";
+}
+
 // Whether a step's Proceed needs every product to have a description and
 // instruction. Not only the Description and Instruction step itself: a
 // product can be added, or lose its description, after that step was passed,
