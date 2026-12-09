@@ -190,11 +190,23 @@ export default function UmtUpdateEditTab({
     (shownStep.id === "security-advisory" && securityAdvisoryDirty) ||
     (shownStep.id === "integration-tests" && integrationTestsDirty) ||
     (shownStep.id === "testing" && testingDirty);
+  // Where the user goes once they agree to drop unsaved changes: a step they
+  // clicked, or a demotion from the action bar.
   const [pendingStepIndex, setPendingStepIndex] = useState<number | null>(null);
-  const [stepDemoteIndex, setStepDemoteIndex] = useState<number | null>(null);
-  // Closed if the update moves elsewhere while it is open, so it can't come
-  // back later with another state's demotion.
-  if (stepDemoteIndex !== null && navigationFor(stepDemoteIndex) !== "demote") setStepDemoteIndex(null);
+  const [pendingDemoteTarget, setPendingDemoteTarget] = useState<UmtLifecycleState | null>(null);
+  const [stepDemoteRequest, setStepDemoteRequest] = useState<{
+    index: number;
+    lifecycleState: typeof lifecycleState;
+  } | null>(null);
+  const stepDemoteIndex = stepDemoteRequest?.index ?? null;
+  // Closed if the update moves to another state while it is open, so it never
+  // confirms a demotion the user wasn't asked about.
+  if (
+    stepDemoteRequest &&
+    (stepDemoteRequest.lifecycleState !== lifecycleState || navigationFor(stepDemoteRequest.index) !== "demote")
+  ) {
+    setStepDemoteRequest(null);
+  }
 
   // While a step is open for editing, the step the update is on takes the
   // user back to it.
@@ -207,7 +219,7 @@ export default function UmtUpdateEditTab({
     if (index === activeIndex) {
       setReopenedStepId(null);
     } else if (navigation === "demote") {
-      setStepDemoteIndex(index);
+      setStepDemoteRequest({ index, lifecycleState });
     } else if (navigation === "move") {
       setReopenedStepId(null);
       setLocalStepOverride(steps[index].id);
@@ -365,12 +377,14 @@ export default function UmtUpdateEditTab({
   // Staging, where a step editable there then opens.
   const handleStepDemote = async (index: number) => {
     if (!stepDemote) return;
+    const stepId = steps[index].id;
+    // Queued before the demotion, so the step opens on the first render that
+    // shows Staging and the Testing step is never shown in between.
+    const opensAfter = stepDemote.targetLifecycleState === "Staging" && umtStepEditableInState(stepId, "Staging");
+    if (opensAfter) setOpenAfterDemote(stepId);
     const demoted = await handleDemote(stepDemote.targetLifecycleState);
-    setStepDemoteIndex(null);
-    if (demoted && stepDemote.targetLifecycleState === "Staging") {
-      const stepId = steps[index].id;
-      if (umtStepEditableInState(stepId, "Staging")) setOpenAfterDemote(stepId);
-    }
+    setStepDemoteRequest(null);
+    if (!demoted && opensAfter) setOpenAfterDemote(null);
   };
   const stepDemoteMessage = (index: number) => {
     const stepId = steps[index]?.id;
@@ -581,7 +595,10 @@ export default function UmtUpdateEditTab({
             label: action.label,
             color: action.color,
             disabled: isPromotionRunning,
-            onClick: () => void handleDemote(action.targetLifecycleState),
+            onClick: () =>
+              isShownStepDirty
+                ? setPendingDemoteTarget(action.targetLifecycleState)
+                : void handleDemote(action.targetLifecycleState),
           }))}
           demoteLoading={transition.isPending}
         />
@@ -601,12 +618,22 @@ export default function UmtUpdateEditTab({
         onConfirm={() => void handleProceed({ unanalyzed: true })}
       />
       <UmtStepConfirmDialog
-        open={pendingStepIndex !== null}
+        open={pendingStepIndex !== null || pendingDemoteTarget !== null}
         title="Unsaved Changes"
         message="This step has changes that haven't been saved. Leaving it discards them."
         confirmLabel="Discard Changes"
-        onCancel={() => setPendingStepIndex(null)}
-        onConfirm={() => pendingStepIndex !== null && goToStep(pendingStepIndex)}
+        onCancel={() => {
+          setPendingStepIndex(null);
+          setPendingDemoteTarget(null);
+        }}
+        onConfirm={() => {
+          if (pendingDemoteTarget) {
+            setPendingDemoteTarget(null);
+            void handleDemote(pendingDemoteTarget);
+          } else if (pendingStepIndex !== null) {
+            goToStep(pendingStepIndex);
+          }
+        }}
       />
       {stepDemote && stepDemoteIndex !== null && (
         <UmtStepConfirmDialog
@@ -615,7 +642,7 @@ export default function UmtUpdateEditTab({
           message={stepDemoteMessage(stepDemoteIndex)}
           confirmLabel={stepDemote.label}
           loading={transition.isPending}
-          onCancel={() => setStepDemoteIndex(null)}
+          onCancel={() => setStepDemoteRequest(null)}
           onConfirm={() => void handleStepDemote(stepDemoteIndex)}
         />
       )}

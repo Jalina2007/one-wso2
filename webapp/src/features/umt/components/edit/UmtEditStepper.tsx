@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { Step, StepButton, StepLabel, Stepper, Tooltip, Typography } from "@wso2/oxygen-ui";
+import { Box, Step, StepButton, StepLabel, Stepper, Tooltip, Typography } from "@wso2/oxygen-ui";
 import type { UmtEditStepDefinition } from "../../lib/umtEditSteps";
 
 export default function UmtEditStepper({
@@ -48,7 +48,12 @@ export default function UmtEditStepper({
                 {step.label}
               </StepButton>
             ) : tooltip ? (
-              <Tooltip title={tooltip}>{label}</Tooltip>
+              // Focusable, so keyboard users can read why the step is shut.
+              <Tooltip title={tooltip} describeChild>
+                <Box component="span" tabIndex={0} sx={{ display: "block" }}>
+                  {label}
+                </Box>
+              </Tooltip>
             ) : (
               label
             )}

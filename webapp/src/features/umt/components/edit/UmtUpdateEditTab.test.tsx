@@ -714,6 +714,22 @@ describe("clicking an earlier step in UATStaging", () => {
     expect(screen.getByRole("button", { name: "Back to Testing" })).toBeInTheDocument();
   });
 
+  it("opens the clicked step as soon as Staging shows, before the demotion finishes", async () => {
+    state.isAdmin = true;
+    state.transition.mockImplementationOnce(() => new Promise(() => {}));
+    const { rerender } = renderTab(uatStaging());
+    await userEvent.click(stepButton("Integration Tests")!);
+    await userEvent.click(
+      within(await screen.findByRole("dialog", { name: "Demote to Testing?" })).getByRole("button", {
+        name: "Demote to Testing",
+      }),
+    );
+
+    rerender(<UmtUpdateEditTab id="42" update={makeUpdate({ lifecycleState: "Staging", promoteStages: ["UATStaging"] })} />);
+
+    expect(await screen.findByTestId("step-integration-tests")).toBeInTheDocument();
+  });
+
   it("lands an admin on Testing after demoting to reach Validate", async () => {
     state.isAdmin = true;
     const { rerender } = renderTab(uatStaging());
