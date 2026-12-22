@@ -197,7 +197,7 @@ export default function UmtPrAnalysisStep({
     writePersistedPullRequests(id, pullRequests);
   }, [id, pullRequests]);
   useEffect(() => {
-    const pendingRows = new Set(pendingUploads.map((pending) => pending.row));
+    const pendingRows = new Set<UmtFileOperation>(pendingUploads.map((pending) => pending.row));
     writePersistedManualFiles(id, manualFiles.filter((row) => !pendingRows.has(row)));
   }, [id, manualFiles, pendingUploads]);
   useEffect(() => {
