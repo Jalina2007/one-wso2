@@ -334,22 +334,16 @@ export default function UmtPrAnalysisStep({
       // Only General Update sends manual files, so only it uploads them.
       if (updateType === "generalUpdate") {
         for (const [index, pending] of pendingUploads.entries()) {
+          const { row, ...content } = pending;
           try {
-            await upload.mutateAsync({
-              relativePath: pending.relativePath,
-              sourceFilePath: pending.sourceFilePath,
-              file: pending.file,
-              // Store a real file at the path its row is analyzed under. A URL
-              // source's placeholder blob isn't the file's content, so it must
-              // not take that path.
-              filePath: pending.file instanceof File ? (pending.row.file ?? undefined) : undefined,
-            });
+            // Stored at the path its row is analyzed under.
+            await upload.mutateAsync({ ...content, filePath: row.file });
           } catch (error) {
             // The ones before it are already uploaded, and stay uploaded: the
             // rest are still pending, so Analyze again only sends those.
             showError(
               `Uploaded ${index} of ${pendingUploads.length} ${pendingUploads.length === 1 ? "file" : "files"} ` +
-                `before "${pending.row.file}" failed. ${describeError(error)}`,
+                `before "${row.file}" failed. ${describeError(error)}`,
             );
             return;
           }
@@ -519,7 +513,6 @@ export default function UmtPrAnalysisStep({
               <>
                 <Divider sx={{ my: 2 }} />
                 <UmtAddManualFilesSection
-                  updateId={id}
                   disabled={isBusy}
                   files={manualFiles}
                   onFilesChange={handleManualFilesChange}
